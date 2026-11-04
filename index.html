@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151a22">
+<title>지도 측량소</title>
+<meta name="description" content="같은 0.1도인데 2km 차이? — 공간 데이터 탐색: 위치와 속성, 점·선·면과 래스터, 셰이프파일 세트와 지오제이슨 좌표 순서, 위도에 따라 줄어드는 경도 1도, EPSG 4326·5179·3857, 웹 메르카토르 부풀림, 공간 조인과 버퍼, 폴리움 좌표 순서와 히트맵, 단계구분도 비율, 모란 지수를 손으로 체험하는 앱">
+<style>
+:root{--bg:#151a22;--card:#1c232e;--card2:#25303d;--fg:#eff3f8;--mut:#a3b0c2;--line:#33425a;
+--a:#7cc4ff;--b:#ff9b5c;--ok:#6fdc9a;--bad:#ff7d7d;--gold:#ffd166;--pur:#b79cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.55}
+[hidden]{display:none!important}
+.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+h1{font-size:1.2rem;margin:6px 0}
+h1 small{display:block;font-size:.76rem;color:var(--mut);font-weight:400}
+.tabs{display:flex;gap:5px;margin:10px 0}
+.tabs button{flex:1;padding:9px 2px;border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:10px;font-size:.82rem;font-weight:600}
+.tabs button.on{background:#24406e;color:#fff;border-color:var(--a)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+h2{font-size:1rem;margin:2px 0 8px}
+.note{font-size:.86rem;color:var(--mut);margin:8px 0 0}
+.note b{color:var(--fg)}
+.btn{padding:11px 14px;border-radius:12px;border:0;background:linear-gradient(135deg,#2f6fd0,#7cc4ff);color:#fff;font-weight:800;font-size:.95rem;flex:1}
+.btn.sec{background:var(--card2);border:1px solid var(--line);color:var(--fg);font-weight:700}
+.btn.sm{flex:none;padding:7px 11px;font-size:.82rem}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row+.row{margin-top:8px}
+.pill{padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.84rem}
+.pill.on{border-color:var(--gold);background:#4a3e1a;color:#fff}
+.lbl{font-size:.8rem;color:var(--mut)}
+canvas{display:block;width:100%;border-radius:12px;background:#10141b;margin-top:8px;touch-action:none}
+.say{background:#16304c;border-left:3px solid var(--a);border-radius:8px;padding:9px 11px;font-size:.92rem;margin-top:10px}
+.say b{color:#fff}
+.say.q{border-left-color:var(--b);background:#2e2118}
+.res{margin-top:10px;font-size:.92rem;border-radius:10px;padding:10px 12px}
+.res.g{background:#16352a;border:1px solid #2f7a52}
+.res.r{background:#3a1d1d;border:1px solid #8a3a3a}
+.res.y{background:#3a3218;border:1px solid #8a7a3a}
+.code{background:#0f131a;border:1px solid #26324a;border-radius:10px;padding:9px 11px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;line-height:1.65;white-space:pre;overflow-x:auto;margin-top:8px}
+.code .k{color:#ff9bd2}.code .s{color:#a5e38a}.code .c{color:#6b7a90}.code .n{color:#ffd166}.code .f{color:#7cc4ff}
+.out{background:#0b0e13;border-radius:10px;padding:8px 11px;margin-top:8px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;white-space:pre-wrap;word-break:break-all}
+.out .p{color:#6b7a90}.out .o{color:#6fdc9a}.out .w{color:#ffd166}.out .e{color:#ff7d7d}
+.opts{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.opts button{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.92rem}
+.opts button.right{border-color:#6fdc9a;background:#16352a}
+.opts button.wrong{border-color:#ff7d7d;background:#3a1d1d}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.stats div{background:var(--card2);border-radius:10px;padding:7px 6px;text-align:center;font-size:.74rem;color:var(--mut)}
+.stats div b{display:block;font-size:1.02rem;color:var(--fg);font-variant-numeric:tabular-nums}
+.sl{display:grid;grid-template-columns:84px 1fr 54px;gap:8px;align-items:center;font-size:.84rem;margin-top:6px}
+.sl b{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%}
+input[type=text]{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#10141b;color:var(--fg);font-size:.92rem}
+.sum3{margin-top:12px;background:linear-gradient(135deg,#1d3358,#3a2a5a);border-radius:14px;padding:12px 14px}
+.sum3 ol{margin:4px 0;padding-left:20px;font-size:.92rem}
+.mine{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.mine div{display:flex;justify-content:space-between;gap:8px;background:var(--card2);border-radius:10px;padding:8px 10px;font-size:.88rem}
+.mine button{border:0;background:none;color:var(--mut);font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;color:#fff;padding:10px 16px;border-radius:999px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+footer{text-align:center;color:var(--mut);font-size:.78rem;margin-top:18px}
+footer a{color:var(--mut)}
+.tw{overflow-x:auto;margin-top:8px;border-radius:10px;border:1px solid #26324a}
+table.df{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:tabular-nums;background:#0f131a}
+table.df th,table.df td{padding:6px 8px;text-align:center;border-bottom:1px solid #222b38}
+table.df thead th{background:#1a2230;color:#a3b0c2}
+.ax{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.ax button{padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--fg);font-size:.8rem}
+.mat{display:inline-grid;gap:2px 10px;padding:4px 8px;border-left:2px solid #6b7a90;border-right:2px solid #6b7a90;border-radius:4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;text-align:right;vertical-align:middle}
+.mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:.9rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🗺️ 지도 측량소<small>같은 0.1도인데 2km 차이? — 공간 데이터 탐색</small></h1>
+<div class="tabs">
+  <button class="on" data-tab="t1">① 모양·파일</button>
+  <button data-tab="t2">② 좌표계</button>
+  <button data-tab="t3">③ 공간 연산</button>
+  <button data-tab="t4">④ 칠하기</button>
+</div>
+
+<!-- ① -->
+<section id="tab-t1">
+  <div class="card">
+    <h2>📍 첫 장면: 같은 0.1도, 같은 거리?</h2>
+    <p class="note" style="margin-top:0">매장 A(경도 127.0, 위도 37.5). B는 정확히 <b>북쪽</b>으로 위도 0.1도, C는 정확히 <b>동쪽</b>으로 경도 0.1도(설명용 좌표).</p>
+    <div class="row" style="margin-top:8px"><button class="pill on" data-hk="deg">좌표 숫자로 보기</button><button class="pill" data-hk="m">실제 거리로 재기</button></div>
+    <canvas id="hkCv"></canvas>
+    <div class="stats"><div>A → B (북)<b id="hkB">-</b></div><div>A → C (동)<b id="hkC">-</b></div><div>차이<b id="hkD">-</b></div></div>
+    <div id="hkMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧾 위치 + 속성 = 공간 데이터</h2>
+    <div class="tw"><table class="df"><thead><tr><th>매장</th><th>매출(만 원)</th><th>개점일</th><th style="color:#ffd166">geometry</th></tr></thead><tbody>
+      <tr><td>A</td><td>820</td><td>2021-03</td><td style="color:#ffd166">POINT (127.0 37.5)</td></tr>
+      <tr><td>B</td><td>640</td><td>2023-07</td><td style="color:#ffd166">POINT (127.0 37.6)</td></tr>
+      <tr><td>C</td><td>710</td><td>2022-11</td><td style="color:#ffd166">POINT (127.1 37.5)</td></tr></tbody></table></div>
+    <p class="cap">보통의 표에 위치 열(geometry)이 하나 더 붙은 모양 — 가상 매장</p>
+  </div>
+
+  <div class="card">
+    <h2>🔺 점, 선, 면, 그리고 격자</h2>
+    <div class="row"><button class="pill on" data-vt="pt">점 (정류장)</button><button class="pill" data-vt="ln">선 (노선)</button><button class="pill" data-vt="pg">면 (상권)</button><button class="pill" data-vt="rs">래스터 (기온)</button></div>
+    <canvas id="vtCv"></canvas>
+    <div class="row" id="vtRing" hidden style="margin-top:6px"><button class="pill on" id="vtClose">시작점 = 끝점 (닫힌 고리)</button></div>
+    <div id="vtMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🗂️ 셰이프파일은 한 세트</h2>
+    <p class="note" style="margin-top:0">USB에 옮길 파일을 고르세요. 하나라도 빠지면 무슨 일이 생길까요?</p>
+    <div class="row" id="shpBox" style="margin-top:8px"></div>
+    <div id="shpMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>❓ 퀴즈 ① GeoJSON 좌표 [127.0276, 37.4979] 가운데 위도는?</h2>
+    <div class="code">{"type": "Point", "coordinates": [<span class="n">127.0276</span>, <span class="n">37.4979</span>]}</div>
+    <div class="opts" id="q1">
+      <button data-a="a">127.0276</button>
+      <button data-a="b">37.4979</button>
+      <button data-a="c">둘 다 아니다</button>
+    </div>
+    <div id="q1Msg"></div>
+  </div>
+</section>
+
+<!-- ② -->
+<section id="tab-t2" hidden>
+  <div class="card">
+    <h2>🌐 도는 거리가 아니다: 줄어드는 경도 1도</h2>
+    <div class="sl"><span>위도</span><input type="range" id="lgL" min="0" max="85" step="0.5" value="37.5"><b id="lgLv">37.5°</b></div>
+    <canvas id="lgCv"></canvas>
+    <div class="stats"><div>위도 1도 (남북)<b>≈ 111 km</b></div><div>경도 1도 (동서)<b id="lgE">-</b></div><div>0.1도 동 ÷ 북<b id="lgR">-</b></div></div>
+    <div id="lgMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔢 좌표계의 번호표, EPSG</h2>
+    <p class="note" style="margin-top:0">첫 장면의 A→B(북), A→C(동)를 세 좌표계로 재 봅니다(pyproj로 계산한 값).</p>
+    <div class="row" style="margin-top:8px"><button class="pill on" data-ep="4326">EPSG:4326 (위도·경도)</button><button class="pill" data-ep="5179">EPSG:5179 (한국 미터)</button><button class="pill" data-ep="3857">EPSG:3857 (웹 지도)</button></div>
+    <canvas id="epCv"></canvas>
+    <div class="out" id="epOut"></div>
+    <div id="epMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧊 웹 메르카토르의 부풀림</h2>
+    <div class="sl"><span>위도</span><input type="range" id="wmL" min="0" max="80" step="0.5" value="37.5"><b id="wmLv">37.5°</b></div>
+    <canvas id="wmCv"></canvas>
+    <div class="stats"><div>길이 배율 1/cos φ<b id="wm1">-</b></div><div>넓이 배율 1/cos² φ<b id="wm2">-</b></div><div>같은 땅이 보이는 크기<b id="wm3">-</b></div></div>
+    <div class="say">그린란드는 지도에서 아프리카만 해 보이지만, 실제 넓이는 그린란드 약 <b>217만 km²</b>, 아프리카 약 <b>3,037만 km²</b> — 아프리카가 약 <b>14배</b>입니다. 보여 주기용(3857)과 계산용(5179) 좌표계를 구분하세요.</div>
+  </div>
+</section>
+
+<!-- ③ -->
+<section id="tab-t3" hidden>
+  <div class="card">
+    <h2>🔗 위치로 합치기: 공간 조인</h2>
+    <p class="note" style="margin-top:0">공통 열이 없어도, 고객 점이 <b>어느 구역 면 안</b>에 있는지로 두 표를 합칩니다. 지도를 눌러 고객을 추가해 보세요(가상 구역·고객).</p>
+    <canvas id="sjCv"></canvas>
+    <div class="out" id="sjOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>⭕ 버퍼: 매장 반경 안 고객 세기</h2>
+    <div class="sl"><span>반경</span><input type="range" id="bfR" min="100" max="1000" step="50" value="500"><b id="bfRv">500 m</b></div>
+    <div class="row" style="margin-top:6px"><button class="pill on" data-bf="m">미터 좌표계에서 500 m</button><button class="pill" data-bf="deg">도 단위 그대로 0.005°</button></div>
+    <canvas id="bfCv"></canvas>
+    <div id="bfMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧭 폴리움은 위도, 경도 순서</h2>
+    <div class="code">coords = feature[<span class="s">'geometry'</span>][<span class="s">'coordinates'</span>]   <span class="c"># GeoJSON: [127.0276, 37.4979]</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn sec" id="flBad">folium.Marker(coords)</button><button class="btn" id="flGood">folium.Marker(coords[::-1])</button></div>
+    <canvas id="flCv"></canvas>
+    <div id="flMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔥 점이 너무 많을 때, 히트맵</h2>
+    <p class="note" style="margin-top:0">가상 매장 600곳. 확대 수준을 바꿔 보세요 — 반경이 <b>화면 픽셀</b> 기준이라 퍼짐이 달라집니다.</p>
+    <div class="row" style="margin-top:6px"><button class="pill" data-ht="mk">마커로 찍기</button><button class="pill on" data-ht="hm">HeatMap</button></div>
+    <div class="sl"><span>확대 (zoom)</span><input type="range" id="htZ" min="1" max="4" step="0.5" value="1"><b id="htZv">×1</b></div>
+    <div class="sl"><span>radius (px)</span><input type="range" id="htR" min="6" max="40" value="16"><b id="htRv">16</b></div>
+    <canvas id="htCv"></canvas>
+    <div id="htMsg"></div>
+  </div>
+</section>
+
+<!-- ④ -->
+<section id="tab-t4" hidden>
+  <div class="card">
+    <h2>🎨 단계구분도: 무엇으로 칠할까</h2>
+    <p class="note" style="margin-top:0">A~F 구역(원고 메모의 설명용 가상 값). 같은 데이터, 다른 칠하기.</p>
+    <div class="row" style="margin-top:8px"><button class="pill on" data-ch="tot">사고 건수 (총량)</button><button class="pill" data-ch="rate">인구 만 명당 사고</button></div>
+    <canvas id="chCv"></canvas>
+    <div class="out" id="chOut"></div>
+    <div id="chMsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>❓ 퀴즈 ② 가 구 인구 10만·사고 500건, 나 구 인구 2만·사고 200건 — 만 명당으로 칠하면 더 진한 곳은?</h2>
+    <div class="opts" id="q2">
+      <button data-a="a">가 구</button>
+      <button data-a="b">나 구</button>
+      <button data-a="c">같다</button>
+    </div>
+    <div id="q2Msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>🧲 가까운 것끼리 닮는다: 모란 지수</h2>
+    <p class="note" style="margin-top:0">6×6 구역의 값(가상). 상하좌우 이웃끼리 얼마나 닮았는지 이 기기에서 계산합니다. 칸을 눌러 값을 바꿔 보세요.</p>
+    <div class="row" style="margin-top:8px"><button class="pill on" data-mo="clu">뭉침</button><button class="pill" data-mo="chk">체스판</button><button class="pill" data-mo="rnd">무작위</button></div>
+    <canvas id="moCv"></canvas>
+    <div class="stats"><div>모란 지수 I<b id="moI">-</b></div><div>무작위 기대값<b>−0.03</b></div><div>해석<b id="moT">-</b></div></div>
+  </div>
+
+  <div class="card">
+    <h2>🧭 분석 순서</h2>
+    <div class="out">① 데이터 모으기 → ② 주소를 좌표로(지오코딩) → ③ <span class="w">좌표계 맞추기</span>
+→ ④ 공간 조인·버퍼 계산 (<span class="o">미터 좌표계 5179</span>) → ⑤ 히트맵·단계구분도로 보여 주기 (<span class="o">웹 지도 3857</span>)</div>
+  </div>
+
+  <div class="card">
+    <h2>🐍 코드로 보면</h2>
+    <div class="code"><span class="k">import</span> geopandas <span class="k">as</span> gpd, folium
+<span class="k">from</span> folium.plugins <span class="k">import</span> HeatMap
+gdf = gpd.<span class="f">read_file</span>(<span class="s">'stores.shp'</span>)          <span class="c"># .shp .shx .dbf (+ .prj .cpg) 한 세트</span>
+gdf.crs                                         <span class="c"># EPSG:4326 (도 단위)</span>
+m5179 = gdf.<span class="f">to_crs</span>(epsg=<span class="n">5179</span>)                <span class="c"># 미터 단위로 바꾼 뒤</span>
+m5179.geometry.<span class="f">distance</span>(m5179.geometry.iloc[<span class="n">0</span>])  <span class="c"># 11,094.6 m / 8,839.2 m</span>
+buf = m5179.<span class="f">buffer</span>(<span class="n">500</span>)                        <span class="c"># 반경 500 m 원</span>
+joined = gpd.<span class="f">sjoin</span>(customers, districts, predicate=<span class="s">'within'</span>)
+
+m = folium.<span class="f">Map</span>(location=[<span class="n">37.5</span>, <span class="n">127.0</span>], zoom_start=<span class="n">12</span>, tiles=<span class="s">'CartoDB positron'</span>)  <span class="c"># 위도, 경도!</span>
+folium.<span class="f">Marker</span>([<span class="n">37.4979</span>, <span class="n">127.0276</span>]).<span class="f">add_to</span>(m)
+<span class="f">HeatMap</span>(df[[<span class="s">'위도'</span>, <span class="s">'경도'</span>, <span class="s">'매출'</span>]].values.tolist()).<span class="f">add_to</span>(m)
+folium.<span class="f">Choropleth</span>(geo_data=geojson, data=stat, columns=[<span class="s">'구'</span>, <span class="s">'만명당'</span>],
+                  key_on=<span class="s">'feature.properties.name'</span>, legend_name=<span class="s">'인구 만 명당 사고(건)'</span>).<span class="f">add_to</span>(m)
+m.<span class="f">save</span>(<span class="s">'map.html'</span>)</div>
+  </div>
+
+  <div class="card">
+    <h2>📌 세 줄 정리</h2>
+    <div class="sum3"><ol>
+      <li>공간 데이터는 <b>위치와 속성</b>, 위치는 점·선·면의 <b>벡터</b>나 격자의 <b>래스터</b>로 담는다.</li>
+      <li>셰이프파일은 <b>여러 파일이 한 세트</b>, 지오제이슨은 <b>경도, 위도</b>, 폴리움은 <b>위도, 경도</b> 순서다.</li>
+      <li><b>도는 거리가 아니니</b> 거리·넓이는 미터 좌표계로 계산하고, 단계구분도는 <b>비율</b>로 칠한다.</li>
+    </ol></div>
+  </div>
+
+  <div class="card">
+    <h2>🤔 생각해 볼 질문</h2>
+    <p class="note" style="margin-top:0">최근 본 지역별 지도나 순위 가운데 <b>총량으로 칠해진 것</b>은? 인구나 면적 대비로 다시 칠하면 순위가 어떻게 바뀔까요? (이 기기에만 저장)</p>
+    <div class="row" style="margin-top:8px"><input type="text" id="myIn" maxlength="60" placeholder="예: 시도별 카페 수 지도 → 인구 만 명당으로"><button class="btn sm" id="myAdd">추가</button></div>
+    <div class="mine" id="mine"></div>
+  </div>
+</section>
+
+<footer>© 2026 정필 수심명 · <a href="https://blog.naver.com/omyman" target="_blank" rel="noopener">blog.naver.com/omyman</a><br>빅데이터 11 부록 · 인터넷 없이 동작</footer>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('on'),1800);}
+let touched=false;document.addEventListener('pointerdown',()=>{touched=true;},{once:true,capture:true});
+const vib=n=>{if(!touched)return;try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function prep(cv,ratio){const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth||320,h=Math.round(w*ratio);
+  cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+'px';const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w,h,dpr};}
+function T(c,s,x,y,col,size,al,bl,wt){c.fillStyle=col;c.font=`${wt||''} ${size||12}px -apple-system,"Malgun Gothic",sans-serif`;c.textAlign=al||'center';c.textBaseline=bl||'middle';c.fillText(s,x,y);}
+function single(sel,attr,fn){$$(sel).forEach(b=>b.onclick=()=>{$$(sel).forEach(x=>x.classList.toggle('on',x===b));vib(8);fn(b.dataset[attr]);});}
+function quiz(id,ans,fn){$$(`#${id} button`).forEach(b=>b.onclick=()=>{const ok=b.dataset.a===ans;$$(`#${id} button`).forEach(x=>x.className=x.dataset.a===ans?'right':x===b?'wrong':'');vib(ok?[30,40,60]:80);$(`#${id}Msg`).innerHTML=fn(ok);});}
+function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function rr(c,x,y,w,h,r){r=Math.min(r,Math.abs(w)/2,Math.abs(h)/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+function arrow(c,x0,y0,x1,y1,col,lw){const a=Math.atan2(y1-y0,x1-x0);c.strokeStyle=col;c.fillStyle=col;c.lineWidth=lw||2;c.beginPath();c.moveTo(x0,y0);c.lineTo(x1-6*Math.cos(a),y1-6*Math.sin(a));c.stroke();c.beginPath();c.moveTo(x1,y1);c.lineTo(x1-9*Math.cos(a-.45),y1-9*Math.sin(a-.45));c.lineTo(x1-9*Math.cos(a+.45),y1-9*Math.sin(a+.45));c.closePath();c.fill();}
+const CA='#7cc4ff',CB='#ff9b5c',GO='#ffd166',OK='#6fdc9a',BAD='#ff7d7d',PU='#b79cff',MU='#a3b0c2';
+const RAD=Math.PI/180,KM_LAT=111.13,KM_LON0=111.32;
+
+/* ===== ① 첫 장면 ===== */
+let hkM='deg';
+function hkDraw(){const{c,w,h}=prep($('#hkCv'),.8);const m=hkM==='m';const L=50,B=h-36,S=Math.min(w-L-30,B-20);
+  // deg: 0.1° each equal; m: scale km
+  const sc=m?S/12:S/0.12;const ox=L+10,oy=B-10;const bx=ox,by=oy-(m?11.1:0.1)*sc,cx=ox+(m?8.84:0.1)*sc,cy=oy;
+  c.strokeStyle='#222b38';c.lineWidth=1;for(let k=0;k<=(m?12:12);k++){const v=m?k:k*0.01,p=v*sc;c.beginPath();c.moveTo(ox+p,oy);c.lineTo(ox+p,oy-S);c.stroke();c.beginPath();c.moveTo(ox,oy-p);c.lineTo(ox+S,oy-p);c.stroke();}
+  [0,m?4:0.04,m?8:0.08,m?12:0.12].forEach(v=>{T(c,m?v+'km':(127+v).toFixed(2),ox+v*sc,oy+12,'#5a6b85',9);T(c,m?v+'km':(37.5+v).toFixed(2),ox-5,oy-v*sc,'#5a6b85',9,'right');});
+  T(c,m?'동쪽 거리 →':'경도 →',ox+S,oy+26,MU,10,'right');T(c,m?'↑ 북쪽 거리':'↑ 위도',ox+4,oy-S-6,MU,10,'left');
+  arrow(c,ox,oy,bx,by+4,CA,3);arrow(c,ox,oy,cx-4,cy,CB,3);
+  [[ox,oy,'A',GO],[bx,by,'B',CA],[cx,cy,'C',CB]].forEach(([x,y,n,col])=>{c.beginPath();c.arc(x,y,7,0,7);c.fillStyle=col;c.fill();T(c,n,x+12,y-10,col,13,'left','middle','800');});
+  if(m){c.strokeStyle='#5a6b85';c.setLineDash([4,4]);c.beginPath();c.arc(ox,oy,8.84*sc,-Math.PI/2,0);c.stroke();c.setLineDash([]);}
+  $('#hkB').textContent=m?'11.10 km':'0.1°';$('#hkC').textContent=m?'8.84 km':'0.1°';$('#hkD').textContent=m?'2.26 km':'0';
+  $('#hkMsg').innerHTML=m?`<div class="res r">측지 거리(WGS84, pyproj): 북쪽 <b>11,098.8 m</b>, 동쪽 <b>8,842.5 m</b> — <b>2 km 이상</b> 차이! 같은 0.1도인데 왜? 비밀은 <b>② 좌표계</b> 탭에서.</div>`:`<div class="res y">좌표 숫자로는 B도 C도 0.1도 — 정사각형의 두 변처럼 똑같아 보입니다. 정말 같은 거리일까요?</div>`;}
+single('[data-hk]','hk',v=>{hkM=v;hkDraw();});
+
+/* ===== ① 벡터·래스터 ===== */
+let vtM='pt',vtClosed=true;
+function vtDraw(){const{c,w,h}=prep($('#vtCv'),.6);const r=rng(9);$('#vtRing').hidden=vtM!=='pg';let m='';
+  if(vtM==='rs'){const n=12,g=Math.min((w-20)/n,(h-20)/(n*.6));const rows=Math.floor((h-20)/g);for(let i=0;i<rows;i++)for(let j=0;j<n;j++){const v=.5+.35*Math.sin(j/3)+.25*Math.cos(i/2.2)+.06*gauss(r);const t=Math.max(0,Math.min(1,v));c.fillStyle=`rgb(${Math.round(60+195*t)},${Math.round(120+60*Math.sin(t*3))},${Math.round(230-200*t)})`;c.fillRect(10+j*g,10+i*g,g-1,g-1);}
+    m='<b>래스터</b>: 공간을 바둑판 격자로 나누고 칸마다 값 하나. 기온·고도·위성 사진처럼 <b>경계 없이 서서히 변하는 것</b>에 맞습니다(사진의 픽셀과 같은 원리).';}
+  else{c.strokeStyle='#1e2633';for(let x=0;x<w;x+=30){c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}for(let y=0;y<h;y+=30){c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();}
+    if(vtM==='pt'){for(let i=0;i<9;i++){const x=20+r()*(w-40),y=20+r()*(h-40);c.beginPath();c.arc(x,y,6,0,7);c.fillStyle=GO;c.fill();}m='<b>점(Point)</b>: 버스 정류장·매장처럼 <b>크기를 무시</b>하는 것. 좌표 하나.';}
+    else if(vtM==='ln'){c.strokeStyle=CA;c.lineWidth=4;c.beginPath();[[.05,.8],[.25,.6],[.4,.65],[.6,.35],[.8,.3],[.95,.12]].forEach(([x,y],i)=>{i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h);});c.stroke();m='<b>선(LineString)</b>: 도로·지하철 노선. 점들을 차례로 이은 것 — 길이를 잴 수 있습니다.';}
+    else{const P=[[.2,.2],[.6,.12],[.85,.45],[.65,.85],[.25,.75]];c.beginPath();P.forEach(([x,y],i)=>{i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h);});if(vtClosed){c.closePath();c.fillStyle='rgba(111,220,154,.25)';c.fill();}c.strokeStyle=vtClosed?OK:BAD;c.lineWidth=3;c.stroke();
+      P.forEach(([x,y],i)=>{c.beginPath();c.arc(x*w,y*h,5,0,7);c.fillStyle='#fff';c.fill();T(c,String(i+1),x*w+10,y*h-10,MU,10);});if(vtClosed)T(c,'= 1',P[0][0]*w-14,P[0][1]*h+14,OK,10,'center','middle','700');
+      let A=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];A+=a[0]*w*b[1]*h-b[0]*w*a[1]*h;}
+      m=vtClosed?`<b>면(Polygon)</b>: 행정구역·상권. 시작점과 끝점이 같은 <b>닫힌 고리</b>라 넓이(신발끈 공식으로 ${Math.round(Math.abs(A)/2)} px²)와 둘레를 잴 수 있습니다.`:'고리가 열려 있으면 면이 아니라 <b>선</b>일 뿐 — 넓이를 잴 수 없고, 많은 도구가 "유효하지 않은 도형" 오류를 냅니다.';}}
+  $('#vtMsg').innerHTML=`<div class="res ${vtM==='pg'&&!vtClosed?'r':'g'}">${m}</div>`;}
+single('[data-vt]','vt',v=>{vtM=v;vtDraw();});$('#vtClose').onclick=()=>{vtClosed=!vtClosed;$('#vtClose').classList.toggle('on',vtClosed);vtClose.textContent=vtClosed?'시작점 = 끝점 (닫힌 고리)':'시작점 ≠ 끝점 (열림)';vtDraw();};
+const vtClose=$('#vtClose');
+
+/* ===== ① 셰이프파일 ===== */
+const SHP=[['.shp','모양(도형)',true],['.shx','위치 색인',true],['.dbf','속성 표',true],['.prj','좌표계',false],['.cpg','한글 인코딩',false]];const shpOn=new Set(['.shp','.shx','.dbf','.prj','.cpg']);
+function shpDraw(){$('#shpBox').innerHTML=SHP.map(([e,d])=>`<button class="pill${shpOn.has(e)?' on':''}" data-e="${e}">stores${e} <span style="opacity:.7">${d}</span></button>`).join('');$$('#shpBox button').forEach(b=>b.onclick=()=>{const e=b.dataset.e;shpOn.has(e)?shpOn.delete(e):shpOn.add(e);shpDraw();vib(8);});
+  const miss=SHP.filter(([e])=>!shpOn.has(e));const req=miss.filter(x=>x[2]);let m;
+  if(!miss.length)m='<div class="res g">다섯 개가 모두 있으니 모양·색인·속성·좌표계·한글까지 온전히 열립니다. 이름은 하나(stores)지만 실제로는 <b>여러 파일이 한 세트</b>. 속성(열) 이름은 <b>10글자</b>까지입니다.</div>';
+  else if(req.length)m=`<div class="res r">필수 파일 ${req.map(x=>`<b>${x[0]}</b>`).join(', ')}이(가) 빠져 <b>파일을 열 수 없습니다</b>(${req.map(x=>x[1]).join('·')} 없음).</div>`;
+  else m=`<div class="res y">열리긴 하지만 ${miss.map(x=>x[0]==='.prj'?'<b>.prj</b>가 없어 좌표계를 몰라 지도에서 엉뚱한 곳에 놓이거나 거리 계산이 틀리고':'<b>.cpg</b>가 없어 한글 속성이 <b>깨질</b> 수 있고').join(', ')} — 실무에서는 빠뜨리면 안 됩니다.</div>`;
+  $('#shpMsg').innerHTML=m;}
+quiz('q1','b',ok=>`<div class="res ${ok?'g':'r'}">${ok?'정답!':'아쉬워요.'} 정답은 <b>37.4979</b>. 지오제이슨은 가로축인 <b>경도를 먼저</b>, 세로축인 위도를 나중에 적습니다 — 우리가 흔히 말하는 "위도, 경도"와 반대. 서울은 위도 37도쯤, 경도 127도쯤이라 숫자 크기로도 구별됩니다. 순서를 바꿔 넣으면 위도는 90도를 넘을 수 없으니 오류가 나거나 엉뚱한 곳에 점이 찍힙니다(강남역 부근 설명용 근사 좌표).</div>`);
+
+/* ===== ② 경도 1도 ===== */
+function lgDraw(){const L=+$('#lgL').value;$('#lgLv').textContent=L.toFixed(1)+'°';const cs=Math.cos(L*RAD),e=KM_LON0*cs;$('#lgE').textContent=`≈ ${e.toFixed(1)} km`;$('#lgR').textContent=cs.toFixed(3);
+  const{c,w,h}=prep($('#lgCv'),.62);const R=Math.min(w*.3,h*.42),cx=w*.34,cy=h/2;c.strokeStyle='#5a6b85';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,R,0,7);c.stroke();
+  c.strokeStyle='#33425a';[-60,-30,0,30,60].forEach(a=>{const y=cy-R*Math.sin(a*RAD),hw=R*Math.cos(a*RAD);c.beginPath();c.ellipse(cx,y,hw,hw*.18,0,0,7);c.stroke();});
+  for(let k=-2;k<=2;k++){c.beginPath();c.ellipse(cx,cy,Math.abs(R*Math.sin(k*.5)),R,0,0,7);c.stroke();}
+  const y=cy-R*Math.sin(L*RAD),hw=R*cs;c.strokeStyle=GO;c.lineWidth=3;c.beginPath();c.ellipse(cx,y,hw,hw*.18,0,0,Math.PI);c.stroke();
+  c.strokeStyle=CA;c.lineWidth=2;c.setLineDash([4,3]);c.beginPath();c.moveTo(cx,y);c.lineTo(cx+hw,y);c.stroke();c.beginPath();c.moveTo(cx,cy);c.lineTo(cx+R*cs,y);c.stroke();c.setLineDash([]);
+  T(c,`R·cos ${L.toFixed(1)}°`,cx+hw/2,y-10,CA,10,'center','middle','700');T(c,'북극',cx,cy-R-10,MU,10);T(c,'적도',cx-R-4,cy,MU,10,'right');
+  const bx=w*.68,bw=w*.28,by=h*.2;[['위도 1도',KM_LAT,OK],['경도 1도',e,GO]].forEach(([n,v,col],i)=>{const yy=by+i*h*.3;T(c,n,bx,yy,col,11,'left','middle','700');c.fillStyle=col;rr(c,bx,yy+10,bw*v/112,14,4);c.fill();T(c,v.toFixed(1)+' km',bx,yy+36,'#eff3f8',11,'left');});
+  $('#lgMsg').innerHTML=`<div class="res ${Math.abs(L-37.5)<.3?'g':'y'}">위도 1도는 어디서나 약 <b>111 km</b>. 경도선은 북극과 남극에서 한 점으로 모이니, 경도 1도 = 111.32 × cos ${L.toFixed(1)}° ≈ <b>${e.toFixed(1)} km</b>${Math.abs(L-37.5)<.3?' — 서울(37.5°)에서는 약 88 km. 그래서 0.1도는 북쪽 11.1 km, 동쪽 8.8 km!':'.'} <b>도 단위 좌표끼리 빼서 거리를 구하면 안 됩니다.</b></div>`;}
+$('#lgL').oninput=lgDraw;
+
+/* ===== ② EPSG ===== */
+const EP={4326:{n:[0.1,'°'],e:[0.1,'°'],u:'도'},5179:{n:[11094.6,'m'],e:[8839.2,'m'],u:'m'},3857:{n:[14040.9,'m'],e:[11131.9,'m'],u:'m'}};let epK='4326';
+function epDraw(){const d=EP[epK],tn=11098.8,te=8842.5;const{c,w,h}=prep($('#epCv'),.42);const L=70,W=w-L-80;
+  const rows=epK==='4326'?[['북 (B)',0.1,'0.1°',CA],['동 (C)',0.1,'0.1°',CB]]:[['북 (B)',d.n[0],(d.n[0]/1000).toFixed(2)+' km',CA],['동 (C)',d.e[0],(d.e[0]/1000).toFixed(2)+' km',CB],['실제 북',tn,'11.10 km','#5a6b85'],['실제 동',te,'8.84 km','#5a6b85']];
+  const mx=epK==='4326'?0.12:15000;rows.forEach(([n,v,s,col],i)=>{const y=8+i*(h-16)/rows.length;T(c,n,L-6,y+9,col,11,'right','middle','700');c.fillStyle=col;rr(c,L,y,W*v/mx,18,4);c.fill();T(c,s,L+W*v/mx+6,y+9,'#eff3f8',11,'left');});
+  $('#epOut').innerHTML=epK==='4326'?`EPSG:4326  WGS84 위도·경도 (GPS·GeoJSON 기본)\n두 거리 모두 <span class="w">0.1</span> — 단위가 "도"라 거리로 쓸 수 없음`:epK==='5179'?`EPSG:5179  한국 전국 단위 미터 좌표계 (계산용)\n북 <span class="o">11,094.6 m</span> (실제 11,098.8)   동 <span class="o">8,839.2 m</span> (실제 8,842.5)  → 오차 0.04%`:`EPSG:3857  웹 메르카토르 (대부분의 웹 지도, 보여 주기용)\n북 <span class="e">14,040.9 m</span>   동 <span class="e">11,131.9 m</span>  → 실제보다 약 1.26배`;
+  $('#epMsg').innerHTML=`<div class="res ${epK==='5179'?'g':'r'}">${epK==='4326'?'좌표계마다 번호(EPSG)가 붙어 있습니다. 4326은 각도라 거리·넓이 계산 전에 미터 좌표계로 바꿔야 합니다.':epK==='5179'?'우리나라 전국 단위라면 <b>EPSG:5179</b>로 바꾸면 11.09, 8.84 km — 실제 거리와 거의 같습니다.':'웹 지도 좌표로 재면 동쪽 0.1도가 8.8이 아니라 <b>11.1 km</b>로 나옵니다. 모양은 지키지만 극으로 갈수록 크기를 부풀리니 <b>계산에 쓰면 안 됩니다</b>.'}</div>`;}
+single('[data-ep]','ep',v=>{epK=v;epDraw();});
+
+/* ===== ② 웹 메르카토르 ===== */
+function wmDraw(){const L=+$('#wmL').value;$('#wmLv').textContent=L.toFixed(1)+'°';const k=1/Math.cos(L*RAD);$('#wm1').textContent='×'+k.toFixed(2);$('#wm2').textContent='×'+(k*k).toFixed(2);$('#wm3').textContent=`${(k*k*100).toFixed(0)}%`;
+  const{c,w,h}=prep($('#wmCv'),.48);const s=Math.min(w*.18,h*.32);T(c,'실제 (적도의 같은 넓이)',w*.24,14,MU,10);T(c,`웹 지도에서 (위도 ${L.toFixed(1)}°)`,w*.68,14,MU,10);
+  c.fillStyle='rgba(111,220,154,.35)';c.strokeStyle=OK;c.lineWidth=2;c.fillRect(w*.24-s/2,h*.58-s/2,s,s);c.strokeRect(w*.24-s/2,h*.58-s/2,s,s);
+  const S=Math.min(s*k,h*.8,w*.4);c.fillStyle='rgba(255,125,125,.3)';c.strokeStyle=BAD;c.fillRect(w*.68-S/2,h*.58-S/2,S,S);c.strokeRect(w*.68-S/2,h*.58-S/2,S,S);if(S<s*k)T(c,'(화면 밖까지)',w*.68,h-8,BAD,9);
+  T(c,'1',w*.24,h*.58,'#eff3f8',13,'center','middle','800');T(c,'×'+(k*k).toFixed(2),w*.68,h*.58,'#eff3f8',13,'center','middle','800');}
+$('#wmL').oninput=wmDraw;
+
+/* ===== ③ 공간 조인 ===== */
+const DIST=[{n:'가 구',c:CA,p:[[.04,.06],[.5,.04],[.46,.52],[.08,.58]]},{n:'나 구',c:CB,p:[[.5,.04],[.96,.08],[.94,.46],[.46,.52]]},{n:'다 구',c:OK,p:[[.08,.58],[.46,.52],[.94,.46],[.92,.95],[.06,.94]]}];
+const pip=(pt,poly)=>{let ins=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>pt[1])!==(yj>pt[1]))&&(pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))ins=!ins;}return ins;};
+const CU=(()=>{const r=rng(21),a=[];for(let i=0;i<18;i++)a.push([.08+.84*r(),.08+.84*r()]);return a;})();let sjLast=null;
+function sjDraw(){const{c,w,h}=prep($('#sjCv'),.7);DIST.forEach(d=>{c.beginPath();d.p.forEach(([x,y],i)=>{i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h);});c.closePath();c.fillStyle=d.c+'22';c.fill();c.strokeStyle=d.c;c.lineWidth=2;c.stroke();const cx=d.p.reduce((s,q)=>s+q[0],0)/d.p.length,cy=d.p.reduce((s,q)=>s+q[1],0)/d.p.length;T(c,d.n,cx*w,cy*h,d.c,13,'center','middle','800');});
+  const cnt=DIST.map(()=>0);CU.forEach((p,i)=>{const k=DIST.findIndex(d=>pip(p,d.p));if(k>=0)cnt[k]++;c.beginPath();c.arc(p[0]*w,p[1]*h,i===CU.length-1&&sjLast?7:4.5,0,7);c.fillStyle=k>=0?DIST[k].c:'#fff';c.fill();c.strokeStyle='#10141b';c.lineWidth=1.5;c.stroke();});
+  const last=sjLast?DIST.find(d=>pip(sjLast,d.p)):null;
+  $('#sjOut').innerHTML=`gpd.sjoin(customers, districts, predicate='within')\n<span class="p">고객 표 + 구역 표 → 고객마다 '구' 열이 붙음</span>\n`+DIST.map((d,k)=>`${d.n}: <span class="w">${cnt[k]}명</span>`).join('   ')+(last?`\n<span class="o">방금 추가한 고객 → ${last.n}</span>`:'');}
+$('#sjCv').addEventListener('click',e=>{const r=$('#sjCv').getBoundingClientRect();const p=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];CU.push(p);sjLast=p;sjDraw();vib(10);});
+
+/* ===== ③ 버퍼 ===== */
+const BC=(()=>{const r=rng(5),a=[];for(let i=0;i<120;i++)a.push([1.2*gauss(r)*.6,1.2*gauss(r)*.6]);return a;})();let bfM='m';
+function bfDraw(){const R=+$('#bfR').value;$('#bfRv').textContent=R+' m';const{c,w,h}=prep($('#bfCv'),.8);const S=Math.min(w,h)/2.8,cx=w/2,cy=h/2;
+  c.strokeStyle='#1e2633';for(let k=-1.4;k<=1.41;k+=.2){c.beginPath();c.moveTo(cx+k*S,0);c.lineTo(cx+k*S,h);c.stroke();c.beginPath();c.moveTo(0,cy+k*S);c.lineTo(w,cy+k*S);c.stroke();}
+  T(c,'격자 200 m (미터 좌표계로 그림)',8,12,MU,10,'left');
+  const deg=bfM==='deg',d=R/100000;/* R m ↔ 0.005° at 500 */const ax=deg?(R/500)*0.005*KM_LON0*Math.cos(37.5*RAD):R/1000,ay=deg?(R/500)*0.005*KM_LAT:R/1000;
+  let n=0;BC.forEach(([x,y])=>{const ins=(x*x)/(ax*ax)+(y*y)/(ay*ay)<=1;if(ins)n++;c.beginPath();c.arc(cx+x*S,cy-y*S,3.5,0,7);c.fillStyle=ins?OK:'#5a6b85';c.fill();});
+  c.strokeStyle=deg?BAD:GO;c.lineWidth=2.5;c.beginPath();c.ellipse(cx,cy,ax*S,ay*S,0,0,7);c.stroke();c.beginPath();c.arc(cx,cy,7,0,7);c.fillStyle=GO;c.fill();T(c,'매장',cx+10,cy-10,GO,11,'left','middle','800');
+  $('#bfMsg').innerHTML=deg?`<div class="res r">도 단위 그대로 ${(R/500*0.005).toFixed(4)}° 버퍼를 그리면 남북 <b>${Math.round(ay*1000)} m</b>, 동서 <b>${Math.round(ax*1000)} m</b> — 동서로 눌린 <b>찌그러진 원</b>입니다. 안의 고객 ${n}명도 믿을 수 없습니다.</div>`:`<div class="res g">미터 좌표계(EPSG:5179)에서 반경 <b>${R} m</b> 원 — 안에 사는 고객 <b>${n}명</b>(가상). 버퍼 반경도 미터니까 투영 좌표계가 필요합니다.</div>`;}
+$('#bfR').oninput=bfDraw;single('[data-bf]','bf',v=>{bfM=v;bfDraw();});
+
+/* ===== ③ 폴리움 순서 ===== */
+let flM=null;
+function flDraw(){const{c,w,h}=prep($('#flCv'),.55);const L=34,R=w-10,Tp=10,B=h-22;const X=lon=>L+(R-L)*(lon-120)/15,Y=lat=>B-(B-Tp)*(lat-30)/12;
+  c.strokeStyle='#222b38';for(let lo=120;lo<=135;lo+=5){c.beginPath();c.moveTo(X(lo),Tp);c.lineTo(X(lo),B);c.stroke();T(c,lo+'°E',X(lo),B+11,'#5a6b85',9);}for(let la=30;la<=42;la+=4){c.beginPath();c.moveTo(L,Y(la));c.lineTo(R,Y(la));c.stroke();T(c,la+'°N',L-4,Y(la),'#5a6b85',9,'right');}
+  T(c,'경도·위도 격자 (지도 그림 대신)',L+6,Tp+8,MU,9,'left');
+  if(flM==='good'){c.beginPath();c.arc(X(127.0276),Y(37.4979),8,0,7);c.fillStyle=OK;c.fill();T(c,'서울 강남역 부근',X(127.0276)+12,Y(37.4979)-12,OK,11,'left','middle','800');}
+  $('#flMsg').innerHTML=flM==='bad'?'<div class="res r"><b>location=[127.0276, 37.4979]</b> → 폴리움은 첫 값을 <b>위도</b>로 읽습니다. 위도 127°는 −90~90 범위 밖이라 마커가 <b>엉뚱한 곳에 찍히거나 화면에 나타나지 않습니다</b>(지도 라이브러리에 따라 오류). 위 격자 안 어디에도 점이 없습니다!</div>':flM==='good'?'<div class="res g"><b>coords[::-1]</b>로 뒤집어 [37.4979, 127.0276] — 위도, 경도 순서로 넣으니 제자리에. GeoJSON(경도, 위도)과 폴리움(위도, 경도) 사이를 오갈 때 가장 흔한 실수입니다.</div>':'';}
+$('#flBad').onclick=()=>{flM='bad';flDraw();vib(80);};$('#flGood').onclick=()=>{flM='good';flDraw();vib(20);};
+
+/* ===== ③ 히트맵 ===== */
+const HP=(()=>{const r=rng(44),a=[];const C=[[.3,.35,.07,260],[.68,.6,.05,200],[.55,.25,.1,80],[.5,.5,.4,60]];C.forEach(([x,y,s,n])=>{for(let i=0;i<n;i++)a.push([x+s*gauss(r),y+s*gauss(r)]);});return a;})();let htM='hm';
+function htDraw(){const Z=+$('#htZ').value,R=+$('#htR').value;$('#htZv').textContent='×'+Z;$('#htRv').textContent=R;const cv=$('#htCv');const{c,w,h,dpr}=prep(cv,.75);c.fillStyle='#1a1f28';c.fillRect(0,0,w,h);
+  const P=([x,y])=>[w/2+(x-.45)*w*Z,h/2+(y-.42)*h*Z];
+  if(htM==='mk'){HP.forEach(p=>{const[x,y]=P(p);if(x<-8||x>w+8||y<-8||y>h+8)return;c.beginPath();c.arc(x,y,5,0,7);c.fillStyle='rgba(124,196,255,.9)';c.fill();c.strokeStyle='#10141b';c.stroke();});
+    $('#htMsg').innerHTML='<div class="res r">마커 600개가 겹쳐 지도가 <b>점으로 뒤덮였습니다</b>. 어디에 몇 곳이 몰렸는지 알기 어렵습니다.</div>';return;}
+  const off=document.createElement('canvas');off.width=cv.width;off.height=cv.height;const o=off.getContext('2d');o.setTransform(dpr,0,0,dpr,0,0);
+  HP.forEach(p=>{const[x,y]=P(p);const g=o.createRadialGradient(x,y,0,x,y,R);g.addColorStop(0,'rgba(0,0,0,.12)');g.addColorStop(1,'rgba(0,0,0,0)');o.fillStyle=g;o.fillRect(x-R,y-R,2*R,2*R);});
+  const id=o.getImageData(0,0,off.width,off.height),d=id.data;let mx=0;for(let i=3;i<d.length;i+=4)mx=Math.max(mx,d[i]);
+  for(let i=0;i<d.length;i+=4){const t=d[i+3]/Math.max(1,mx);if(t<.02){d[i+3]=0;continue;}const r2=t<.5?Math.round(80+350*t):255,g2=t<.5?Math.round(160*t*2):Math.round(255-300*(t-.5)),b=t<.33?220:Math.round(220-500*(t-.33));d[i]=r2;d[i+1]=Math.max(0,Math.min(255,g2));d[i+2]=Math.max(0,b);d[i+3]=Math.round(80+175*Math.min(1,t*1.6));}
+  o.setTransform(1,0,0,1,0,0);o.putImageData(id,0,0);c.setTransform(1,0,0,1,0,0);c.drawImage(off,0,0);c.setTransform(dpr,0,0,dpr,0,0);
+  $('#htMsg').innerHTML=`<div class="res y">점 대신 <b>밀도</b>를 칠하니 몰린 곳이 붉게 보입니다. 그런데 radius ${R}px는 <b>화면 픽셀</b> 기준 — 확대(×${Z})하면 같은 매장이라도 퍼짐이 달라집니다. 그래서 히트맵은 정확한 수치보다 <b>어디에 몰렸는가</b>를 보는 용도입니다. (매출을 무게로 주면 매출이 몰린 곳이 진해짐)</div>`;}
+single('[data-ht]','ht',v=>{htM=v;htDraw();});$('#htZ').oninput=htDraw;$('#htR').oninput=htDraw;
+
+/* ===== ④ 단계구분도 ===== */
+const RG=[['A',50,300],['B',12,120],['C',30,150],['D',8,72],['E',40,200],['F',20,60]];let chM='tot';
+const seq=t=>{const a=[42,58,82],b=[255,125,125];return`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;};
+function chDraw(){const{c,w,h}=prep($('#chCv'),.62);const rate=chM==='rate';const v=RG.map(([,p,s])=>rate?s/p:s),mx=Math.max(...v),mn=Math.min(...v);const cw=(w-24)/3,ch=(h-34)/2;
+  RG.forEach(([n,p,s],i)=>{const x=8+(i%3)*(cw+4),y=4+Math.floor(i/3)*(ch+4),t=(v[i]-mn)/(mx-mn);c.fillStyle=seq(t);rr(c,x,y,cw,ch,8);c.fill();const fg=t>.55?'#10141b':'#eff3f8';
+    T(c,`${n} 구역`,x+cw/2,y+ch/2-16,fg,13,'center','middle','800');T(c,rate?`${v[i].toFixed(0)}건/만 명`:`${s}건`,x+cw/2,y+ch/2+4,fg,13,'center','middle','700');T(c,`인구 ${p}만`,x+cw/2,y+ch/2+22,fg,10);});
+  for(let k=0;k<40;k++){c.fillStyle=seq(k/39);c.fillRect(8+k*(w-16)/40,h-22,(w-16)/40+1,8);}T(c,rate?`범례: 인구 만 명당 사고(건)  ${mn}~${mx}`:`범례: 사고 건수(건)  ${mn}~${mx}`,w/2,h-6,MU,10);
+  const rk=v.map((x,i)=>[RG[i][0],x]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).join(' > ');
+  $('#chOut').innerHTML=`${rate?'만 명당 = 사고 ÷ 인구(만)':'총량 = 사고 건수 그대로'}\n순위: <span class="w">${rk}</span>`;
+  $('#chMsg').innerHTML=rate?'<div class="res g">비율로 바꾸니 가장 진하던 <b>A</b>(6건/만 명)는 중간으로, <b>B</b>(10건/만 명)가 가장 진합니다. 인구 만 명당·면적 km²당처럼 <b>비율</b>로 칠해야 공정한 비교 — 범례에 단위를 꼭 적으세요.</div>':'<div class="res r">총량으로 칠하니 인구가 많은 <b>A·E</b>가 무조건 진합니다. 사고가 잦은 곳이 아니라 <b>사람이 많은 곳</b>을 칠한 지도일 뿐입니다.</div>';}
+single('[data-ch]','ch',v=>{chM=v;chDraw();});
+quiz('q2','b',ok=>`<div class="res ${ok?'g':'r'}">${ok?'정답!':'아쉬워요.'} 정답은 <b>나 구</b>. 가 구는 500 ÷ 10 = 만 명당 <b>50건</b>, 나 구는 200 ÷ 2 = 만 명당 <b>100건</b> — 비율로 보면 나 구가 <b>두 배</b>. 건수로 칠한 지도와 정반대입니다. 무엇으로 칠했는지가 결론을 바꿉니다.</div>`);
+
+/* ===== ④ 모란 ===== */
+const MN=6;let MG=[];
+function moSet(k){const r=rng(k==='rnd'?Date.now()%100000:3);MG=Array.from({length:MN},(_,i)=>Array.from({length:MN},(_,j)=>k==='clu'?((j<3&&i<4)||(i>=4&&j>=4)?1:0):k==='chk'?(i+j)%2:(r()<.5?1:0)));}
+function moran(){const xs=MG.flat(),n=xs.length,m=xs.reduce((s,x)=>s+x,0)/n;let num=0,W=0,den=0;for(let i=0;i<MN;i++)for(let j=0;j<MN;j++){den+=(MG[i][j]-m)**2;[[1,0],[-1,0],[0,1],[0,-1]].forEach(([a,b])=>{const p=i+a,q=j+b;if(p>=0&&p<MN&&q>=0&&q<MN){num+=(MG[i][j]-m)*(MG[p][q]-m);W++;}});}return den?n/W*num/den:0;}
+function moDraw(){const{c,w,h}=prep($('#moCv'),.62);const g=Math.min((w-20)/MN,(h-12)/MN),ox=(w-g*MN)/2,oy=6;moDraw.geo={ox,oy,g};
+  for(let i=0;i<MN;i++)for(let j=0;j<MN;j++){c.fillStyle=MG[i][j]?BAD:'#2a3a58';rr(c,ox+j*g+2,oy+i*g+2,g-4,g-4,6);c.fill();T(c,MG[i][j]?'높음':'낮음',ox+j*g+g/2,oy+i*g+g/2,'#eff3f8',Math.min(11,g*.24));}
+  const I=moran();$('#moI').textContent=I.toFixed(2);$('#moT').textContent=I>.2?'뭉침 (양수)':I<-.2?'번갈아 (음수)':'무작위 (0 근처)';}
+single('[data-mo]','mo',v=>{moSet(v);moDraw();});
+$('#moCv').addEventListener('click',e=>{const r=$('#moCv').getBoundingClientRect(),G=moDraw.geo;const j=Math.floor((e.clientX-r.left-G.ox)/G.g),i=Math.floor((e.clientY-r.top-G.oy)/G.g);if(i>=0&&i<MN&&j>=0&&j<MN){MG[i][j]^=1;moDraw();vib(8);}});
+
+/* 나의 예 */
+const MK='mapsurvey.mine';let mine=[];try{mine=JSON.parse(localStorage.getItem(MK)||'[]');if(!Array.isArray(mine))mine=[];}catch(e){mine=[];}
+const saveM=()=>{try{localStorage.setItem(MK,JSON.stringify(mine));}catch(e){}};
+function drawMine(){$('#mine').innerHTML=mine.length?mine.map((m,i)=>`<div><span>🗺️ ${esc(m)}</span><button data-d="${i}" aria-label="지우기">✕</button></div>`).join(''):'<p class="note">범례의 단위부터 확인해 보세요.</p>';
+  $$('#mine button').forEach(b=>b.onclick=()=>{mine.splice(+b.dataset.d,1);saveM();drawMine();});}
+$('#myAdd').onclick=()=>{const v=$('#myIn').value.trim();if(!v)return;mine.unshift(v);mine=mine.slice(0,30);saveM();$('#myIn').value='';drawMine();toast('기록했습니다!');};
+$('#myIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('#myAdd').click();});
+
+/* 탭 */
+function redraw(){if(!$('#tab-t1').hidden){hkDraw();vtDraw();}if(!$('#tab-t2').hidden){lgDraw();epDraw();wmDraw();}if(!$('#tab-t3').hidden){sjDraw();bfDraw();flDraw();htDraw();}if(!$('#tab-t4').hidden){chDraw();moDraw();}}
+function show(t){$$('.tabs button').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));['t1','t2','t3','t4'].forEach(k=>$('#tab-'+k).hidden=k!==t);redraw();window.scrollTo(0,0);}
+$$('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(redraw,120);});
+shpDraw();moSet('clu');drawMine();redraw();
+})();
+</script>
+</body>
+</html>
